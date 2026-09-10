@@ -66,7 +66,7 @@ jobs:
 
 ## Selecting which event triggers a workflow
 
-`withEvent` lets you pick which of a workflow's triggers to run with, so you can test each event handling path in isolation.
+`withEvent` lets you pick which of a workflow's triggers to run with, and optionally pass a payload for that event (as a plain object, shown below, or a path to a JSON file), so you can test each event handling path in isolation.
 
 ```JavaScript
 test('workflow triggered by a specific event', async () => {
@@ -86,18 +86,19 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
-      - run: echo "Handling a pull request"
+      - run: echo "PR title: ${{ github.event.pull_request.title }}"
   `,
     })
-    .withEvent('pull_request')
+    .withEvent('pull_request', { pull_request: { title: 'Fix flaky test' } })
     .run();
 
   expect(result.jobs['on_issue']!.status).toBe(ActExecStatus.SKIPPED);
-  expect(result.jobs['on_pull_request']!.status).toBe(ActExecStatus.SUCCESS);
+
+  const prJob = result.jobs['on_pull_request']!;
+  expect(prJob.status).toBe(ActExecStatus.SUCCESS);
+  expect(prJob.output).toContain('PR title: Fix flaky test');
 });
 ```
-
-See the README for an example of also passing a custom event payload (as a file or a plain object) alongside the event type.
 
 ## Passing values to a workflow
 
@@ -199,13 +200,13 @@ jobs:
 
 ## Persisting cache entries in a custom directory
 
-`withCacheServer` points `actions/cache` at a local directory, so cached files can be inspected after the run instead of disappearing with the container.
+`withCacheServer` points `actions/cache` at a local directory, so cache entries survive across separate runs instead of disappearing with the container. The cache files themselves are stored compressed, so rather than inspecting them directly, run the workflow twice and assert on the cached content by having the workflow only recreate the file on a cache miss: on the second run, the "create" step is skipped entirely, so the printed content can only have come from the cache.
 
 ```JavaScript
-test('persisting cache entries in a custom directory', async () => {
-  const result = await new ActRunner()
-    .withWorkflow({
-      body: `
+test('cache entry survives across runs', async () => {
+  const cacheDir = '/tmp/act-cache';
+  const workflow = {
+    body: `
 name: Workflow storing a file in cache
 on: [push]
 
@@ -213,18 +214,65 @@ jobs:
   cache_file:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/cache@v4
+      - name: Restore from cache
+        id: cache
+        uses: actions/cache@v4
         with:
           path: greeting.txt
           key: greeting-cache
-      - run: echo "Hello, World!" > greeting.txt
+      - name: Create greeting file
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: echo "Hello, World!" > greeting.txt
+      - name: Print greeting file
+        run: cat greeting.txt
   `,
-    })
-    .withCacheServer({ path: '/tmp/act-cache' })
-    .run();
+  };
+
+  // first run: no cache entry yet, so the file is created and cached
+  await new ActRunner().withWorkflow(workflow).withCacheServer({ path: cacheDir }).run();
+
+  // second run: the file is restored from cache instead of being recreated
+  const result = await new ActRunner().withWorkflow(workflow).withCacheServer({ path: cacheDir }).run();
 
   expect(result.status).toBe(ActExecStatus.SUCCESS);
+  const job = result.jobs['cache_file']!;
+  expect(job.steps.map((step) => step.name)).not.toContain('Create greeting file');
+  expect(job.output).toContain('Hello, World!');
 });
 ```
 
 `withArtifactServer` works the same way for `actions/upload-artifact` and `actions/download-artifact`. Note that those actions require an `ACTIONS_RUNTIME_TOKEN` environment variable to be set, for example via `withEnv({ values: { ACTIONS_RUNTIME_TOKEN: 'irrelevant' } })`.
+
+## Testing a local action under development
+
+If you're developing a GitHub Action, point `act-test-runner` at your working copy instead of maintaining a separate example repository just to exercise it end to end. Write the test inside the action's own repository, with a workflow that:
+
+1. Runs `actions/checkout@vX` first. `act` intercepts this action and copies your local files into the job's workspace instead of performing a real network clone.
+2. References the action with `uses: ./` (or a relative path, if `action.yml` lives in a subdirectory).
+
+This relies on `act`'s own working directory, which is wherever the Node process invoking `act-test-runner` runs from — not something `act-test-runner` itself configures. In practice, that's simply the action repository's root, the same place you'd run your test suite from anyway. `act` also requires that directory to be a real git repository, which an action repository already is.
+
+```JavaScript
+test('local action prints a greeting', async () => {
+  const result = await new ActRunner()
+    .withWorkflow({
+      body: `
+name: Test local action
+on: [push]
+
+jobs:
+  greet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./
+        with:
+          name: Bruce
+  `,
+    })
+    .run();
+
+  expect(result.status).toBe(ActExecStatus.SUCCESS);
+  expect(result.jobs['greet']!.output).toContain('Hello, Bruce!');
+});
+```
