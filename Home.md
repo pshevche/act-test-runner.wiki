@@ -2,7 +2,7 @@ Documentation for [`act-test-runner`](https://github.com/pshevche/act-test-runne
 
 For a quick introduction and installation instructions, see the [project README](https://github.com/pshevche/act-test-runner#readme).
 
-# Pages
+## Pages
 
 - [Examples](Examples): representative test cases showing the API in action.
 - [Known limitations](Known-limitations): constraints to be aware of before adopting the library.
