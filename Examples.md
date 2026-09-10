@@ -100,6 +100,8 @@ jobs:
 
 ## Passing values to a workflow
 
+`withInputs`, `withSecrets`, and `withVariables` accept the same `{ values, file }` shape to configure workflow inputs, secrets, and repository/environment variables, respectively. Values can be loaded from a file, set inline, or both combined, with inline values taking precedence.
+
 ```JavaScript
 test('passing environment variables to a workflow', async () => {
   const result = await new ActRunner()
@@ -122,8 +124,6 @@ jobs:
   expect(result.jobs['greet']!.output).toContain('Hello, Bruce!');
 });
 ```
-
-`withInputs`, `withSecrets`, and `withVariables` accept the same `{ values, file }` shape to configure workflow inputs, secrets, and repository/environment variables, respectively. Values can be loaded from a file, set inline, or both combined, with inline values taking precedence.
 
 ## Restricting a job matrix
 
@@ -198,7 +198,9 @@ jobs:
 
 ## Persisting cache entries in a custom directory
 
-`withCacheServer` points `actions/cache` at a local directory, so cache entries survive across separate runs instead of disappearing with the container. The cache files themselves are stored compressed, so rather than inspecting them directly, run the workflow twice and assert on the cached content by having the workflow only recreate the file on a cache miss: on the second run, the "create" step is skipped entirely, so the printed content can only have come from the cache.
+`withCacheServer` points `actions/cache` at a local directory, so cache entries survive across separate runs instead of disappearing with the container. The following example demonstrates how the second workflow run reuses the cached content instead of recreating the file.
+
+`withArtifactServer` works the same way for `actions/upload-artifact` and `actions/download-artifact`. Note that those actions require an `ACTIONS_RUNTIME_TOKEN` environment variable to be set, for example via `withEnv({ values: { ACTIONS_RUNTIME_TOKEN: 'irrelevant' } })`.
 
 ```JavaScript
 test('cache entry survives across runs', async () => {
@@ -239,16 +241,12 @@ jobs:
 });
 ```
 
-`withArtifactServer` works the same way for `actions/upload-artifact` and `actions/download-artifact`. Note that those actions require an `ACTIONS_RUNTIME_TOKEN` environment variable to be set, for example via `withEnv({ values: { ACTIONS_RUNTIME_TOKEN: 'irrelevant' } })`.
-
 ## Testing a local action under development
 
-If you're developing a GitHub Action, point `act-test-runner` at your working copy instead of maintaining a separate example repository just to exercise it end to end. Write the test inside the action's own repository, with a workflow that:
+If you're developing a GitHub Action, write the test inside the action's own repository, with a workflow that:
 
-1. Runs `actions/checkout@vX` first. `act` intercepts this action and copies your local files into the job's workspace instead of performing a real network clone.
-2. References the action with `uses: ./` (or a relative path, if `action.yml` lives in a subdirectory).
-
-This relies on `act`'s own working directory, which is wherever the Node process invoking `act-test-runner` runs from — not something `act-test-runner` itself configures. In practice, that's simply the action repository's root, the same place you'd run your test suite from anyway. `act` also requires that directory to be a real git repository, which an action repository already is.
+1. Runs `actions/checkout@vX` first. `act` intercepts this action and copies your local files into the 's workspace instead of performing a real network clone.
+2. References the action with `uses: ./` (i.e., the path containing your `action.yml`). The path must be relative to the Node invocation directory, which is usually the action repository's root.
 
 ```JavaScript
 test('local action prints a greeting', async () => {
