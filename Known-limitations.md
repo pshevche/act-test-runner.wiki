@@ -1,4 +1,4 @@
-## Sequential runner invocations
+# Sequential runner invocations
 
 Currently, tests using `act` can't be reliably invoked in parallel.
 This is caused by `act` generating stable container names based on the workflow's `name` property.
@@ -6,7 +6,7 @@ If your tests run in-parallel and reuse the same workflow file, then the generat
 If you still want to run your tests concurrently, ensure that the workflows have unique names.
 See [nektos/act#1287](https://github.com/nektos/act/issues/1287) for mode details.
 
-## Supported `act` options
+# Supported `act` options
 
 `act` provides a large number of options to configure workflow execution.
 This library aims to abstract away the configuration effort and enforce best practices.

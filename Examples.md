@@ -1,6 +1,6 @@
 Representative test cases showing how to use `act-test-runner`. See the [README](https://github.com/pshevche/act-test-runner#readme) for a quick taste, and the [Known limitations](Known-limitations) page for constraints to keep in mind.
 
-## Basic workflow execution
+# Basic workflow execution
 
 ```JavaScript
 test('custom workflow', async () => {
@@ -30,7 +30,7 @@ jobs:
 });
 ```
 
-## Inspecting job and step results
+# Inspecting job and step results
 
 Each job result exposes its own `steps`, so you can assert on individual step outcomes, not just the job as a whole.
 
@@ -62,7 +62,7 @@ jobs:
 });
 ```
 
-## Selecting which event triggers a workflow
+# Selecting which event triggers a workflow
 
 `withEvent` lets you pick which of a workflow's triggers to run with, and optionally pass a payload for that event (as a plain object, shown below, or a path to a JSON file), so you can test each event handling path in isolation.
 
@@ -98,7 +98,7 @@ jobs:
 });
 ```
 
-## Passing values to a workflow
+# Passing values to a workflow
 
 `withInputs`, `withSecrets`, and `withVariables` accept the same `{ values, file }` shape to configure workflow inputs, secrets, and repository/environment variables, respectively. Values can be loaded from a file, set inline, or both combined, with inline values taking precedence.
 
@@ -125,7 +125,7 @@ jobs:
 });
 ```
 
-## Restricting a job matrix
+# Restricting a job matrix
 
 By default, a matrix job runs with every combination defined in the workflow. `withMatrix` restricts it to a single combination.
 
@@ -158,7 +158,7 @@ jobs:
 });
 ```
 
-## Capturing output with a custom listener
+# Capturing output with a custom listener
 
 By default, workflow output is only available on the result object once the run completes. A custom `ActOutputListener` receives output as it's produced, which is useful for streaming logs or asserting on specific messages.
 
@@ -196,7 +196,7 @@ jobs:
 });
 ```
 
-## Persisting cache entries in a custom directory
+# Persisting cache entries in a custom directory
 
 `withCacheServer` points `actions/cache` at a local directory, so cache entries survive across separate runs instead of disappearing with the container. The following example demonstrates how the second workflow run reuses the cached content instead of recreating the file.
 
@@ -241,7 +241,7 @@ jobs:
 });
 ```
 
-## Testing a local action under development
+# Testing a local action under development
 
 If you're developing a GitHub Action, write the test inside the action's own repository, with a workflow that:
 
