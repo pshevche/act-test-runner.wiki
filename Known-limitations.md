@@ -1,5 +1,3 @@
-# Known limitations
-
 ## Sequential runner invocations
 
 Currently, tests using `act` can't be reliably invoked in parallel.

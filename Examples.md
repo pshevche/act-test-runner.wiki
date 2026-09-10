@@ -1,5 +1,3 @@
-# Examples
-
 Representative test cases showing how to use `act-test-runner`. See the [README](https://github.com/pshevche/act-test-runner#readme) for a quick taste, and the [Known limitations](Known-limitations) page for constraints to keep in mind.
 
 ## Basic workflow execution
