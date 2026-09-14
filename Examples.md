@@ -241,6 +241,60 @@ jobs:
 });
 ```
 
+## Mocking the GitHub API with msw
+
+```JavaScript
+const handlers = [
+  http.get('*/users/:username', ({ params }) => HttpResponse.json({ login: params['username'], id: 12_345_678 })),
+];
+
+// setupServer only intercepts requests made from the test process, while workflow steps run inside a container
+const mockGitHubApi = createServer(async (req, res) => {
+  const response = await getResponse(handlers, new Request(`http://localhost${req.url}`, { method: req.method }));
+
+  res.writeHead(response?.status ?? 404, Object.fromEntries(response?.headers ?? []));
+  res.end(await response?.text());
+});
+
+beforeAll(async () => {
+  mockGitHubApi.listen(9999);
+  await once(mockGitHubApi, 'listening');
+});
+
+afterAll(async () => {
+  mockGitHubApi.close();
+  await once(mockGitHubApi, 'close');
+});
+
+test('workflow reads from the mocked GitHub API', async () => {
+  const result = await new ActRunner()
+    .withWorkflow({
+      body: `
+name: Workflow calling the GitHub API
+on: [push]
+
+jobs:
+  print_user_id:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          node -e "
+            fetch(process.env.GITHUB_API_URL + '/users/octocat')
+              .then((response) => response.json())
+              .then((user) => console.log('User ID: ' + user.id));
+          "
+  `,
+    })
+    // `actions/github-script`, Octokit, the `gh` CLI, a plain `fetch` respect this variable and will talk to the mock
+    .withEnv({ values: { GITHUB_API_URL: 'http://host.docker.internal:9999' } })
+    // lets the runner container reach the localhost
+    .withAdditionalArgs('--container-options', '--add-host=host.docker.internal:host-gateway')
+    .run();
+
+  expect(result.jobs['print_user_id']!.output).toContain('User ID: 12345678');
+});
+```
+
 ## Testing a local action under development
 
 If you're developing a GitHub Action, write the test inside the action's own repository, with a workflow that:
